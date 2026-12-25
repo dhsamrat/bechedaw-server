@@ -7,6 +7,7 @@ import authRoutes from "./routes/auth.routes.js";
 import orderRoutes from "./routes/order.routes.js";
 import productRoutes from "./routes/product.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
+import wishlistRoutes from "./routes/wishlist.routes.js";
 
 dotenv.config();
 
@@ -22,6 +23,8 @@ app.use(
 app.use("/api/auth", authRoutes);
 
 app.use(express.json());
+
+app.use("/api/wishlist", wishlistRoutes);
 
 app.use("/api/admin", adminRoutes);
 
