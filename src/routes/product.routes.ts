@@ -2,6 +2,7 @@
 import { Router } from "express";
 import {
   getProducts,
+  getMyProducts,
   getProductById,
   createProduct,
 } from "../controllers/product.controller.js";
@@ -14,6 +15,9 @@ const router = Router();
 
 // Public: View all approved products
 router.get("/", getProducts);
+
+// Seller: View own products
+router.get("/my-products", requireAuth, requireSeller, getMyProducts);
 
 // Public: View a single approved product
 router.get("/:productId", getProductById);

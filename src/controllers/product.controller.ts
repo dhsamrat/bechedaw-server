@@ -41,6 +41,40 @@ export const getProducts = async (
   }
 };
 
+// Get all products submitted by the logged-in seller
+export const getMyProducts = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const user = res.locals.user;
+
+    if (user.role !== "seller") {
+      return res.status(403).json({
+        success: false,
+        message: "Only sellers can view their products.",
+      });
+    }
+
+    const products = await getDB()
+      .collection("products")
+      .find({
+        sellerId: user.id,
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    res.status(200).json({
+      success: true,
+      message: "Your products retrieved successfully.",
+      data: products,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Get a single product by ID
 export const getProductById = async (
   req: Request,
