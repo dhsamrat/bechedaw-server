@@ -15,6 +15,10 @@ const productSchema = z.object({
   description: z.string().min(10).max(2000),
 });
 
+// Validate product ID
+const isValidProductId = (productId: unknown): productId is string =>
+  typeof productId === "string" && ObjectId.isValid(productId);
+
 // Get all approved and active products
 export const getProducts = async (
   _req: Request,
@@ -24,10 +28,7 @@ export const getProducts = async (
   try {
     const products = await getDB()
       .collection("products")
-      .find({
-        status: "approved",
-        isActive: true,
-      })
+      .find({ status: "approved", isActive: true })
       .sort({ createdAt: -1 })
       .toArray();
 
@@ -50,18 +51,9 @@ export const getMyProducts = async (
   try {
     const user = res.locals.user;
 
-    if (user.role !== "seller") {
-      return res.status(403).json({
-        success: false,
-        message: "Only sellers can view their products.",
-      });
-    }
-
     const products = await getDB()
       .collection("products")
-      .find({
-        sellerId: user.id,
-      })
+      .find({ sellerId: user.id })
       .sort({ createdAt: -1 })
       .toArray();
 
@@ -75,7 +67,7 @@ export const getMyProducts = async (
   }
 };
 
-// Get a single product by ID
+// Get a single approved product by ID
 export const getProductById = async (
   req: Request,
   res: Response,
@@ -84,10 +76,7 @@ export const getProductById = async (
   try {
     const productId = req.params.productId;
 
-    if (
-      typeof productId !== "string" ||
-      !ObjectId.isValid(productId)
-    ) {
+    if (!isValidProductId(productId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid product ID.",
@@ -155,10 +144,166 @@ export const createProduct = async (
     res.status(201).json({
       success: true,
       message: "Product submitted for admin approval.",
-      data: {
-        ...product,
-        _id: result.insertedId,
+      data: { ...product, _id: result.insertedId },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Update seller's own product
+export const updateProduct = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const productId = req.params.productId;
+
+    if (!isValidProductId(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
+
+    const validation = productSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product information.",
+        errors: validation.error.flatten(),
+      });
+    }
+
+    const user = res.locals.user;
+
+    const result = await getDB().collection("products").updateOne(
+      {
+        _id: new ObjectId(productId),
+        sellerId: user.id,
       },
+      {
+        $set: {
+          ...validation.data,
+          status: "pending",
+          isActive: false,
+          updatedAt: new Date(),
+        },
+      },
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found or you do not own this product.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Product updated and submitted for admin approval.",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Delete seller's own product
+export const deleteProduct = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const productId = req.params.productId;
+
+    if (!isValidProductId(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
+
+    const user = res.locals.user;
+
+    const result = await getDB().collection("products").deleteOne({
+      _id: new ObjectId(productId),
+      sellerId: user.id,
+    });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found or you do not own this product.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Product deleted successfully.",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Activate or deactivate an approved product
+export const toggleProductAvailability = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const productId = req.params.productId;
+
+    if (!isValidProductId(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
+
+    const validation = z.object({
+      isActive: z.boolean(),
+    }).safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "isActive must be true or false.",
+      });
+    }
+
+    const user = res.locals.user;
+
+    const result = await getDB().collection("products").updateOne(
+      {
+        _id: new ObjectId(productId),
+        sellerId: user.id,
+        status: "approved",
+      },
+      {
+        $set: {
+          isActive: validation.data.isActive,
+          updatedAt: new Date(),
+        },
+      },
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Approved product not found or you do not own this product.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: validation.data.isActive
+        ? "Product activated successfully."
+        : "Product deactivated successfully.",
     });
   } catch (error) {
     next(error);
