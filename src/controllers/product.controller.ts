@@ -2,6 +2,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { getDB } from "../config/db.js";
 import { z } from "zod";
+import { ObjectId } from "mongodb";
 
 const productSchema = z.object({
   name: z.string().min(3).max(150),
@@ -14,6 +15,7 @@ const productSchema = z.object({
   description: z.string().min(10).max(2000),
 });
 
+// Get all approved and active products
 export const getProducts = async (
   _req: Request,
   res: Response,
@@ -39,6 +41,51 @@ export const getProducts = async (
   }
 };
 
+// Get a single product by ID
+export const getProductById = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const productId = req.params.productId;
+
+    if (
+      typeof productId !== "string" ||
+      !ObjectId.isValid(productId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
+
+    const product = await getDB()
+      .collection("products")
+      .findOne({
+        _id: new ObjectId(productId),
+        status: "approved",
+        isActive: true,
+      });
+
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: "Product not found.",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Product retrieved successfully.",
+      data: product,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Create a new product
 export const createProduct = async (
   req: Request,
   res: Response,
