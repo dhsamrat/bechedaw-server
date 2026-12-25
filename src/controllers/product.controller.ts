@@ -15,27 +15,126 @@ const productSchema = z.object({
   description: z.string().min(10).max(2000),
 });
 
-// Validate product ID
 const isValidProductId = (productId: unknown): productId is string =>
   typeof productId === "string" && ObjectId.isValid(productId);
 
-// Get all approved and active products
+const escapeRegex = (value: string) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const parseNumber = (value: unknown): number | undefined => {
+  if (typeof value !== "string" || value.trim() === "") return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+};
+
+// Get approved and active products with search, filters, sorting and pagination
 export const getProducts = async (
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const products = await getDB()
-      .collection("products")
-      .find({ status: "approved", isActive: true })
-      .sort({ createdAt: -1 })
+    const search =
+      typeof req.query.search === "string" ? req.query.search.trim() : "";
+
+    const category =
+      typeof req.query.category === "string" ? req.query.category.trim() : "";
+
+    const condition =
+      typeof req.query.condition === "string"
+        ? req.query.condition.trim()
+        : "";
+
+    const location =
+      typeof req.query.location === "string" ? req.query.location.trim() : "";
+
+    const minPrice = parseNumber(req.query.minPrice);
+    const maxPrice = parseNumber(req.query.maxPrice);
+
+    const requestedPage = Math.max(
+      1,
+      Number.parseInt(String(req.query.page ?? "1"), 10) || 1,
+    );
+
+    const requestedLimit = Number.parseInt(
+      String(req.query.limit ?? "12"),
+      10,
+    );
+
+    const limit = Math.min(
+      50,
+      Math.max(1, Number.isFinite(requestedLimit) ? requestedLimit : 12),
+    );
+
+    const sort =
+      typeof req.query.sort === "string" ? req.query.sort : "newest";
+
+    const filter: Record<string, unknown> = {
+      status: "approved",
+      isActive: true,
+    };
+
+    if (search) {
+      const searchRegex = new RegExp(escapeRegex(search), "i");
+      filter.$or = [
+        { name: searchRegex },
+        { description: searchRegex },
+        { category: searchRegex },
+      ];
+    }
+
+    if (category && category !== "All Categories") {
+      filter.category = category;
+    }
+
+    if (condition && condition !== "All Conditions") {
+      filter.condition = condition;
+    }
+
+    if (location) {
+      filter.location = new RegExp(escapeRegex(location), "i");
+    }
+
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      const priceFilter: Record<string, number> = {};
+
+      if (minPrice !== undefined) priceFilter.$gte = minPrice;
+      if (maxPrice !== undefined) priceFilter.$lte = maxPrice;
+
+      filter.price = priceFilter;
+    }
+
+   const sortField =
+  sort === "price-asc" || sort === "price-desc" ? "price" : "createdAt";
+
+const sortDirection: 1 | -1 =
+  sort === "price-asc" ? 1 : -1;
+    const collection = getDB().collection("products");
+
+    const totalProducts = await collection.countDocuments(filter);
+    const totalPages = Math.max(1, Math.ceil(totalProducts / limit));
+    const page = Math.min(requestedPage, totalPages);
+    const skip = (page - 1) * limit;
+
+    const products = await collection
+      .find(filter)
+      .sort({ [sortField]: sortDirection, _id: -1 })
+      .skip(skip)
+      .limit(limit)
       .toArray();
 
     res.status(200).json({
       success: true,
       message: "Products retrieved successfully.",
       data: products,
+      pagination: {
+        currentPage: page,
+        limit,
+        totalProducts,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
     });
   } catch (error) {
     next(error);
@@ -265,9 +364,11 @@ export const toggleProductAvailability = async (
       });
     }
 
-    const validation = z.object({
-      isActive: z.boolean(),
-    }).safeParse(req.body);
+    const validation = z
+      .object({
+        isActive: z.boolean(),
+      })
+      .safeParse(req.body);
 
     if (!validation.success) {
       return res.status(400).json({
