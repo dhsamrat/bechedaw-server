@@ -20,12 +20,14 @@ import {
   deleteAdminCategory,
 } from "../controllers/admin.controller.js";
 import { requireAuth, requireAdmin } from "../middleware/auth.middleware.js";
+import { getAdminAnalytics } from "../controllers/analytics.controller.js";
 
 const router = Router();
 
 router.use(requireAuth, requireAdmin);
 
 router.get("/stats", getAdminStats);
+router.get("/analytics", getAdminAnalytics);
 
 router.get("/users", getAdminUsers);
 router.patch("/users/:userId/role", updateUserRole);
