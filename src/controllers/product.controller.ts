@@ -28,6 +28,7 @@ const parseNumber = (value: unknown): number | undefined => {
 };
 
 // Get approved and active products with search, filters, sorting and pagination
+
 export const getProducts = async (
   req: Request,
   res: Response,
@@ -50,6 +51,34 @@ export const getProducts = async (
 
     const minPrice = parseNumber(req.query.minPrice);
     const maxPrice = parseNumber(req.query.maxPrice);
+
+    // Reject invalid price inputs instead of silently ignoring them.
+    for (const key of ["minPrice", "maxPrice"] as const) {
+      const value = req.query[key];
+
+      if (
+        value !== undefined &&
+        value !== "" &&
+        (typeof value !== "string" ||
+          parseNumber(value) === undefined)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid ${key}. Please enter a valid non-negative price.`,
+        });
+      }
+    }
+
+    if (
+      minPrice !== undefined &&
+      maxPrice !== undefined &&
+      minPrice > maxPrice
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Minimum price cannot be greater than maximum price.",
+      });
+    }
 
     const requestedPage = Math.max(
       1,
@@ -104,11 +133,6 @@ export const getProducts = async (
       filter.price = priceFilter;
     }
 
-   const sortField =
-  sort === "price-asc" || sort === "price-desc" ? "price" : "createdAt";
-
-const sortDirection: 1 | -1 =
-  sort === "price-asc" ? 1 : -1;
     const collection = getDB().collection("products");
 
     const totalProducts = await collection.countDocuments(filter);
@@ -116,12 +140,80 @@ const sortDirection: 1 | -1 =
     const page = Math.min(requestedPage, totalPages);
     const skip = (page - 1) * limit;
 
-    const products = await collection
-      .find(filter)
-      .sort({ [sortField]: sortDirection, _id: -1 })
-      .skip(skip)
-      .limit(limit)
-      .toArray();
+    let products;
+
+    if (sort === "popular") {
+      // Popularity is calculated from real paid, non-cancelled orders.
+      products = await collection
+        .aggregate([
+          { $match: filter },
+          {
+            $lookup: {
+              from: "orders",
+              let: { productId: { $toString: "$_id" } },
+              pipeline: [
+                {
+                  $match: {
+                    $expr: {
+                      $and: [
+                        { $eq: ["$productId", "$$productId"] },
+                        { $eq: ["$paymentStatus", "paid"] },
+                        {
+                          $not: [
+                            {
+                              $in: [
+                                "$status",
+                                ["cancelled", "refunded"],
+                              ],
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  },
+                },
+                {
+                  $group: {
+                    _id: null,
+                    totalSold: { $sum: "$quantity" },
+                  },
+                },
+              ],
+              as: "salesData",
+            },
+          },
+          {
+            $addFields: {
+              popularity: {
+                $ifNull: [
+                  { $arrayElemAt: ["$salesData.totalSold", 0] },
+                  0,
+                ],
+              },
+            },
+          },
+          { $sort: { popularity: -1, createdAt: -1, _id: -1 } },
+          { $skip: skip },
+          { $limit: limit },
+          { $project: { salesData: 0 } },
+        ])
+        .toArray();
+    } else {
+      const sortField =
+        sort === "price-asc" || sort === "price-desc"
+          ? "price"
+          : "createdAt";
+
+      const sortDirection: 1 | -1 =
+        sort === "price-asc" ? 1 : -1;
+
+      products = await collection
+        .find(filter)
+        .sort({ [sortField]: sortDirection, _id: -1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray();
+    }
 
     res.status(200).json({
       success: true,
@@ -140,6 +232,7 @@ const sortDirection: 1 | -1 =
     next(error);
   }
 };
+
 
 // Get all products submitted by the logged-in seller
 export const getMyProducts = async (
