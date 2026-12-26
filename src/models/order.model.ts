@@ -1,3 +1,4 @@
+
 import type { ObjectId } from "mongodb";
 
 export type OrderStatus =
@@ -14,6 +15,8 @@ export type PaymentStatus =
   | "paid"
   | "failed"
   | "refunded";
+
+export type SellerOrderStatus = "pending" | "accepted" | "rejected";
 
 export interface ShippingAddress {
   fullName: string;
@@ -34,7 +37,14 @@ export interface Order {
   totalPrice: number;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
+  sellerStatus?: SellerOrderStatus;
   shippingAddress: ShippingAddress;
+  stripeCheckoutSessionId?: string;
+  stripePaymentIntentId?: string;
+  stripeRefundId?: string;
+  refundStatus?: string;
+  paidAt?: Date;
+  refundedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
