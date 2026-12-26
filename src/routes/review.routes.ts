@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import {
@@ -7,6 +6,7 @@ import {
   getOrderReview,
   getAllReviews,
   deleteReview,
+  getProductReviews,
 } from "../controllers/review.controller.js";
 
 import {
@@ -16,7 +16,10 @@ import {
 
 const router = Router();
 
-// All review routes require authentication.
+// Public product reviews
+router.get("/product/:productId", getProductReviews);
+
+// All remaining review routes require authentication.
 router.use(requireAuth);
 
 // Buyer review routes

@@ -258,3 +258,86 @@ export const deleteReview = async (
     next(error);
   }
 };
+
+
+
+// Public: Get product reviews and seller rating
+export const getProductReviews = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const productId = getRouteParam(req.params.productId);
+
+    if (!productId || !ObjectId.isValid(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
+
+    const reviews = await getReviews()
+      .find({ productId })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    const totalReviews = reviews.length;
+
+    const averageRating =
+      totalReviews > 0
+        ? Number(
+            (
+              reviews.reduce((sum, review) => sum + review.rating, 0) /
+              totalReviews
+            ).toFixed(1),
+          )
+        : 0;
+
+    let sellerRating = {
+      averageRating: 0,
+      totalReviews: 0,
+    };
+
+    // Calculate the seller's overall rating using all their reviews.
+    const sellerId = reviews[0]?.sellerId;
+
+    if (sellerId) {
+      const sellerStats = await getReviews()
+        .aggregate([
+          { $match: { sellerId } },
+          {
+            $group: {
+              _id: "$sellerId",
+              averageRating: { $avg: "$rating" },
+              totalReviews: { $sum: 1 },
+            },
+          },
+        ])
+        .toArray();
+
+      if (sellerStats.length > 0) {
+        sellerRating = {
+          averageRating: Number(
+            sellerStats[0].averageRating.toFixed(1),
+          ),
+          totalReviews: sellerStats[0].totalReviews,
+        };
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        reviews,
+        summary: {
+          averageRating,
+          totalReviews,
+        },
+        sellerRating,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
