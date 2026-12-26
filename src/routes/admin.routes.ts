@@ -1,46 +1,52 @@
 
 import { Router } from "express";
 import {
+  getAdminStats,
+  getAdminUsers,
+  updateUserRole,
+  updateUserBlockStatus,
   getPendingSellers,
+  getAdminSellers,
   updateSellerStatus,
   getPendingProducts,
+  getAdminProducts,
   updateProductStatus,
+  getAdminOrders,
+  updateAdminOrderStatus,
+  getAdminTransactions,
+  getAdminCategories,
+  createAdminCategory,
+  updateAdminCategory,
+  deleteAdminCategory,
 } from "../controllers/admin.controller.js";
-import {
-  requireAuth,
-  requireAdmin,
-} from "../middleware/auth.middleware.js";
+import { requireAuth, requireAdmin } from "../middleware/auth.middleware.js";
 
 const router = Router();
 
-router.get(
-  "/pending-products",
-  requireAuth,
-  requireAdmin,
-  getPendingProducts,
-);
+router.use(requireAuth, requireAdmin);
 
-router.patch(
-  "/products/:productId/status",
-  requireAuth,
-  requireAdmin,
-  updateProductStatus,
-);
+router.get("/stats", getAdminStats);
 
-// Admin: View all pending seller applications
-router.get(
-  "/pending-sellers",
-  requireAuth,
-  requireAdmin,
-  getPendingSellers,
-);
+router.get("/users", getAdminUsers);
+router.patch("/users/:userId/role", updateUserRole);
+router.patch("/users/:userId/block", updateUserBlockStatus);
 
-// Admin: Approve or reject a seller
-router.patch(
-  "/sellers/:sellerId/status",
-  requireAuth,
-  requireAdmin,
-  updateSellerStatus,
-);
+router.get("/pending-sellers", getPendingSellers);
+router.get("/sellers", getAdminSellers);
+router.patch("/sellers/:sellerId/status", updateSellerStatus);
+
+router.get("/pending-products", getPendingProducts);
+router.get("/products", getAdminProducts);
+router.patch("/products/:productId/status", updateProductStatus);
+
+router.get("/orders", getAdminOrders);
+router.patch("/orders/:orderId/status", updateAdminOrderStatus);
+
+router.get("/transactions", getAdminTransactions);
+
+router.get("/categories", getAdminCategories);
+router.post("/categories", createAdminCategory);
+router.patch("/categories/:categoryId", updateAdminCategory);
+router.delete("/categories/:categoryId", deleteAdminCategory);
 
 export default router;
