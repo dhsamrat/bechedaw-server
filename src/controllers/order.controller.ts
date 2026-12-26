@@ -316,6 +316,7 @@ export const getSellerStats = async (
         {
           $match: {
             sellerId: String(user.id),
+            paymentStatus: "paid",
           },
         },
         {
@@ -326,21 +327,25 @@ export const getSellerStats = async (
               $sum: 1,
             },
 
-            pendingOrders: {
-              $sum: {
-                $cond: [
-                  {
-                    $in: [
-                      { $ifNull: ["$sellerStatus", "pending"] },
-                      ["pending"],
-                    ],
-                  },
-                  1,
-                  0,
-                ],
-              },
-            },
-
+           pendingOrders: {
+  $sum: {
+    $cond: [
+      {
+        $and: [
+          {
+            $eq: [
+              { $ifNull: ["$sellerStatus", "pending"] },
+              "pending",
+            ],
+          },
+          { $eq: ["$status", "confirmed"] },
+        ],
+      },
+      1,
+      0,
+    ],
+  },
+},
             acceptedOrders: {
               $sum: {
                 $cond: [{ $eq: ["$sellerStatus", "accepted"] }, 1, 0],
