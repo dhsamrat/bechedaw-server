@@ -41,6 +41,7 @@ export const getMyWishlist = async (
       success: true,
       message: "Wishlist retrieved successfully.",
       data: products,
+      count: wishlistIds.length,
     });
   } catch (error) {
     next(error);
