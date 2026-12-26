@@ -1,35 +1,41 @@
 
-
 # Bechedaw.com — Server
 
-Backend REST API for Bechedaw.com, a community Buy & Sell Marketplace.
+Backend REST API for **Bechedaw.com**, a community Buy & Sell Marketplace where users can explore products, sellers can manage listings, and buyers can purchase products.
 
-## Live API
+## Live Deployment
 
-- API Base URL: **[Add deployed server URL]**
-- Frontend URL: **[Add deployed client URL]**
+- **Backend API:** https://bechedaw-server-virid.vercel.app
+- **Frontend Website:** https://bechedaw-client-ivory.vercel.app
+- **Health Check:** https://bechedaw-server-virid.vercel.app/api/health
 
 ## Repository
 
-https://github.com/dhsamrat/bechedaw-server
+- **Server:** https://github.com/dhsamrat/bechedaw-server
+- **Client:** https://github.com/dhsamrat/bechedaw-client
 
 ## Features
 
-- Express.js REST API.
+- RESTful API built with Express.js.
 - MongoDB database integration.
 - Better Auth authentication.
-- Role-based authorization.
-- User and seller management.
-- Product CRUD and approval workflows.
-- Search, filtering, sorting, and pagination.
+- Google OAuth and email/password authentication.
+- Role-based access control (Admin, Seller, User).
+- Seller application and approval workflow.
+- Product listing CRUD and admin approval.
+- Product search, filtering, sorting, and pagination.
+- Category management.
 - Wishlist management.
-- Order creation and management.
+- Buyer order creation and management.
+- Seller order management.
 - Stripe Checkout integration.
 - Stripe webhook payment verification.
-- Refund and transaction management.
-- Reviews and ratings.
-- Admin dashboard APIs and analytics.
-- Gemini API integration (currently under testing).
+- Payment and transaction management.
+- Refund management.
+- Product reviews and ratings.
+- Admin dashboard statistics and analytics.
+- MongoDB aggregation-based analytics.
+- Gemini-powered marketplace assistant integration (currently under testing).
 
 ## Technology Stack
 
@@ -39,6 +45,7 @@ https://github.com/dhsamrat/bechedaw-server
 - MongoDB
 - Better Auth
 - Stripe
+- Google OAuth 2.0
 - Google Gemini API
 - Zod
 
@@ -57,12 +64,13 @@ cd bechedaw-server
 npm install
 ```
 
-### 3. Configure environment variables
+### 3. Configure Environment Variables
 
-Create `.env` in the project root:
+Create a `.env` file in the project root.
 
 ```env
 PORT=5000
+
 CLIENT_URL=http://localhost:3000
 
 MONGODB_URI=your_mongodb_connection_string
@@ -70,6 +78,9 @@ DB_NAME=bechedaw
 
 BETTER_AUTH_SECRET=your_better_auth_secret
 BETTER_AUTH_URL=http://localhost:5000
+
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
 
 STRIPE_SECRET_KEY=your_stripe_secret_key
 STRIPE_WEBHOOK_SECRET=your_stripe_webhook_secret
@@ -79,9 +90,15 @@ GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=your_supported_gemini_model
 ```
 
-Never commit `.env` or expose API keys, database credentials, or Stripe secrets.
+**Important:**
 
-### 4. Start development server
+- Never commit `.env` files to GitHub.
+- Never expose database credentials, authentication secrets, Google client secrets, or Stripe secret keys.
+- Configure production environment variables in Vercel.
+- For production, use the deployed frontend URL as `CLIENT_URL` and the deployed backend URL as `BETTER_AUTH_URL`.
+- Google OAuth credentials must be configured with the correct authorized origins and callback URLs.
+
+### 4. Start Development Server
 
 ```bash
 npm run dev
@@ -91,14 +108,53 @@ The backend runs at:
 
 http://localhost:5000
 
-### 5. Production build
+### 5. Production Build
 
 ```bash
 npm run build
 npm start
 ```
 
-## Stripe Webhook
+## Authentication
+
+Bechedaw uses Better Auth for authentication.
+
+Supported authentication methods:
+
+- Email and password.
+- Google OAuth.
+
+User roles:
+
+- **Admin:** Manages users, sellers, products, categories, orders, transactions, and marketplace analytics.
+- **Seller:** Applies for seller access and manages approved seller activities.
+- **User/Buyer:** Browses products, manages wishlist, places orders, and submits reviews.
+
+Google OAuth callback:
+
+```text
+http://localhost:5000/api/auth/callback/google
+```
+
+Production callback:
+
+```text
+https://bechedaw-server-virid.vercel.app/api/auth/callback/google
+```
+
+## API Health Check
+
+```text
+GET /api/health
+```
+
+Production endpoint:
+
+https://bechedaw-server-virid.vercel.app/api/health
+
+## Stripe Payments and Webhooks
+
+Stripe Checkout is used to process marketplace payments.
 
 Webhook endpoint:
 
@@ -106,29 +162,49 @@ Webhook endpoint:
 POST /api/payments/webhook
 ```
 
-For local testing with Stripe CLI:
+For local webhook testing with Stripe CLI:
 
 ```bash
 stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired --forward-to localhost:5000/api/payments/webhook
 ```
 
-Use the webhook signing secret provided by Stripe CLI in your local `.env`.
+Use the webhook signing secret generated by Stripe CLI in your local `.env`.
 
-## Frontend
+For production, configure the webhook endpoint in the Stripe Dashboard:
 
-Client repository:
+```text
+https://bechedaw-server-virid.vercel.app/api/payments/webhook
+```
 
-https://github.com/dhsamrat/bechedaw-client
+Use the production webhook signing secret in Vercel's `STRIPE_WEBHOOK_SECRET` environment variable.
 
-## Test Credentials
+## Database
 
-No shared demo credentials are currently configured.
+MongoDB Atlas is used as the cloud database.
 
-Use registration to create a regular account. Seller and Admin testing requires the appropriate account roles and approval.
+Database name:
+
+```text
+bechedaw
+```
+
+## AI Assistant
+
+The project includes a Google Gemini API integration for the Bechedaw marketplace assistant.
+
+The integration is currently under testing. A successful live API response has not yet been verified.
 
 ## Deployment
 
-- Backend hosting: **[Add hosting provider and live API URL]**
-- Frontend hosting: **[Add hosting provider and live URL]**
-- Database: MongoDB Atlas
+- **Backend Hosting:** Vercel
+- **Frontend Hosting:** Vercel
+- **Database:** MongoDB Atlas
+- **Payment Gateway:** Stripe
+- **Authentication:** Better Auth and Google OAuth
+
+## Test Credentials
+
+No public demo credentials are currently provided.
+
+Users can register a regular account through the frontend. Seller access requires the seller application and approval process. Admin access requires an authorized admin account.
 
