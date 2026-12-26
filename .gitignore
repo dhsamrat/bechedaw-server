@@ -1,10 +1,9 @@
-@'
 node_modules/
 dist/
-coverage/
 .env
 .env.*
 !.env.example
+.vercel/
+coverage/
 *.log
 .DS_Store
-'@ | Set-Content .gitignore
